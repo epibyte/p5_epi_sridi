@@ -352,21 +352,25 @@ class Scene3D {
 					}
 
 					const hidden = nearestDepth < edgeDepth - 1e-3;
+					if (edge.intersection && hidden) {
+						previousGroup = null;
+						continue;
+					}
+
 					const target = edge.intersection
 						? shape.lastPlotterData.intersections
 						: hidden ? shape.lastPlotterData.back : shape.lastPlotterData.front;
-					const groupHidden = edge.intersection ? false : hidden;
 					const endPoint = t => {
 						const point = edgePointAt(edge, t);
 						return createVector(point.x, point.y, 0);
 					};
 
-					if (previousGroup && previousGroup.hidden === groupHidden) {
+					if (previousGroup && previousGroup.hidden === hidden) {
 						previousGroup.points.push(endPoint(t1));
 					} else {
 						const points = [endPoint(t0), endPoint(t1)];
 						target.push(points);
-						previousGroup = { hidden: groupHidden, points };
+						previousGroup = { hidden, points };
 					}
 				}
 			}
