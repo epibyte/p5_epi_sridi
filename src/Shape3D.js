@@ -10,7 +10,6 @@ class Shape3D {
 		this.vel = createVector(0, 0, 0);
 		this.acc = createVector(0, 0, 0);
 		this.applyGravity = createVector(0, 0, 0);
-		this.rot = createVector(0, 0, 0);
 		this.rotVel = createVector(0, 0, 0);
 
 		this.genBbox();
@@ -18,7 +17,6 @@ class Shape3D {
 	}
 
 	drawPlotterData() {
-		// console.log(this.lastPlotterData); noLoop();
 		push();
 		noFill()
 		
@@ -91,13 +89,21 @@ class Shape3D {
 
 			// Shoelace-Algorithmus (area in 2D space)
 			let area2D = 0;
+			let minX = Infinity, maxX = -Infinity;
+			let minY = Infinity, maxY = -Infinity;
 			for (let i = 0; i < pts2D.length; i++) {
 				let j = (i + 1) % pts2D.length;
 				area2D += (pts2D[i].x * pts2D[j].y) - (pts2D[j].x * pts2D[i].y);
+				minX = Math.min(minX, pts2D[i].x);
+				maxX = Math.max(maxX, pts2D[i].x);
+				minY = Math.min(minY, pts2D[i].y);
+				maxY = Math.max(maxY, pts2D[i].y);
 			}
+			const projectedExtent = Math.max(maxX - minX, maxY - minY);
+			const edgeOnTolerance = Math.max(1, projectedExtent);
 			let fullPath = [...pts2D, pts2D[0].copy()];
 
-			if (area2D > 0) {
+			if (area2D <= edgeOnTolerance) {
 				this.lastPlotterData.front.push(fullPath);
 			} else {
 				this.lastPlotterData.back.push(fullPath);
@@ -107,14 +113,6 @@ class Shape3D {
 		this.drawPlotterData()
 
 		pop();
-	}
-	drawPolys(polys) {
-		// console.log("drawPolys()", polys);
-		for (const poly of polys) {
-			beginShape();
-			for (const p of poly) vertex(p.x, p.y)
-			endShape();
-		}
 	}
 	camPrj(cam, pts, fov = 45, zoom = 1.0, viewportSize) {
     if (!Number.isFinite(viewportSize) || viewportSize <= 0) {

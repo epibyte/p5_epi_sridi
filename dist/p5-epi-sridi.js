@@ -102,7 +102,6 @@ var EpiSriDiPckg = (function (exports) {
 			this.vel = createVector(0, 0, 0);
 			this.acc = createVector(0, 0, 0);
 			this.applyGravity = createVector(0, 0, 0);
-			this.rot = createVector(0, 0, 0);
 			this.rotVel = createVector(0, 0, 0);
 
 			this.genBbox();
@@ -110,7 +109,6 @@ var EpiSriDiPckg = (function (exports) {
 		}
 
 		drawPlotterData() {
-			// console.log(this.lastPlotterData); noLoop();
 			push();
 			noFill();
 			
@@ -183,13 +181,21 @@ var EpiSriDiPckg = (function (exports) {
 
 				// Shoelace-Algorithmus (area in 2D space)
 				let area2D = 0;
+				let minX = Infinity, maxX = -Infinity;
+				let minY = Infinity, maxY = -Infinity;
 				for (let i = 0; i < pts2D.length; i++) {
 					let j = (i + 1) % pts2D.length;
 					area2D += (pts2D[i].x * pts2D[j].y) - (pts2D[j].x * pts2D[i].y);
+					minX = Math.min(minX, pts2D[i].x);
+					maxX = Math.max(maxX, pts2D[i].x);
+					minY = Math.min(minY, pts2D[i].y);
+					maxY = Math.max(maxY, pts2D[i].y);
 				}
+				const projectedExtent = Math.max(maxX - minX, maxY - minY);
+				const edgeOnTolerance = Math.max(1, projectedExtent);
 				let fullPath = [...pts2D, pts2D[0].copy()];
 
-				if (area2D > 0) {
+				if (area2D <= edgeOnTolerance) {
 					this.lastPlotterData.front.push(fullPath);
 				} else {
 					this.lastPlotterData.back.push(fullPath);
@@ -199,14 +205,6 @@ var EpiSriDiPckg = (function (exports) {
 			this.drawPlotterData();
 
 			pop();
-		}
-		drawPolys(polys) {
-			// console.log("drawPolys()", polys);
-			for (const poly of polys) {
-				beginShape();
-				for (const p of poly) vertex(p.x, p.y);
-				endShape();
-			}
 		}
 		camPrj(cam, pts, fov = 45, zoom = 1.0, viewportSize) {
 	    if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
@@ -356,13 +354,10 @@ var EpiSriDiPckg = (function (exports) {
 	class Scene3D {
 
 		constructor(shapes = [], w = 400, h = 400, cx = w/2, cy = h/2) {
-			// 
 			this.shapes = shapes;
 			this.w = w;
 			this.h = h;
 			this.off = createVector(cx, cy, 0);
-			this.cx = cx;
-			this.cy = cy;
 			
 			this.SZE = min(w, h) * 0.5;
 			this.cam = { 
@@ -370,11 +365,18 @@ var EpiSriDiPckg = (function (exports) {
 				fov: 25,
 				zoom: 1.2
 			};
-			// console.log(this);
 		}
 
 		setCam(cam) {
 			this.cam = cam;
+		}
+
+		getViewportSize() {
+			const viewportSize = Math.min(this.w, this.h);
+			if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
+				throw new RangeError('Scene width and height must be positive finite numbers.');
+			}
+			return viewportSize;
 		}
 		
 		update() {
@@ -388,25 +390,15 @@ var EpiSriDiPckg = (function (exports) {
 		}
 
 		drawBasic() {
-			push();
-			noFill();
-			stroke("darkred");
-			strokeWeight(1);
-			rectMode(CENTER);
-			// rect(0, 0, this.w, this.h)
-			const viewportSize = Math.min(this.w, this.h);
+			const viewportSize = this.getViewportSize();
 			for (const sh of this.shapes) {
 				sh.drawPrj(this.off, this.cam, viewportSize);
 			}
-			pop();
 		}
 
 		drawHiddenLine({ render = true } = {}) {
 			const camera = this.cam;
-			const viewportSize = Math.min(this.w, this.h);
-			if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
-				throw new RangeError('Scene width and height must be positive finite numbers.');
-			}
+			const viewportSize = this.getViewportSize();
 
 			const nearPlane = 0.1;
 			const fov = camera.fov === undefined ? 45 : camera.fov;

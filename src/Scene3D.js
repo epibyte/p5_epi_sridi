@@ -4,13 +4,10 @@ import Shape3D from './Shape3D.js';
 class Scene3D {
 
 	constructor(shapes = [], w = 400, h = 400, cx = w/2, cy = h/2) {
-		// 
 		this.shapes = shapes;
 		this.w = w;
 		this.h = h;
 		this.off = createVector(cx, cy, 0);
-		this.cx = cx;
-		this.cy = cy;
 		
 		this.SZE = min(w, h) * 0.5;
 		this.cam = { 
@@ -18,11 +15,18 @@ class Scene3D {
 			fov: 25,
 			zoom: 1.2
 		}
-		// console.log(this);
 	}
 
 	setCam(cam) {
 		this.cam = cam;
+	}
+
+	getViewportSize() {
+		const viewportSize = Math.min(this.w, this.h);
+		if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
+			throw new RangeError('Scene width and height must be positive finite numbers.');
+		}
+		return viewportSize;
 	}
 	
 	update() {
@@ -36,25 +40,15 @@ class Scene3D {
 	}
 
 	drawBasic() {
-		push()
-		noFill();
-		stroke("darkred")
-		strokeWeight(1);
-		rectMode(CENTER);
-		// rect(0, 0, this.w, this.h)
-		const viewportSize = Math.min(this.w, this.h);
+		const viewportSize = this.getViewportSize();
 		for (const sh of this.shapes) {
 			sh.drawPrj(this.off, this.cam, viewportSize);
 		}
-		pop();
 	}
 
 	drawHiddenLine({ render = true } = {}) {
 		const camera = this.cam;
-		const viewportSize = Math.min(this.w, this.h);
-		if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
-			throw new RangeError('Scene width and height must be positive finite numbers.');
-		}
+		const viewportSize = this.getViewportSize();
 
 		const nearPlane = 0.1;
 		const fov = camera.fov === undefined ? 45 : camera.fov;
