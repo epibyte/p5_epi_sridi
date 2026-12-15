@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.7/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.8/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -83,9 +83,10 @@ Owns a collection of shapes, a viewport, and camera settings.
 
 - `new Scene3D(shapes, width, height, centerX, centerY)` — create a scene.
 - `setCam(camera)` — replace camera settings (`pos`, `fov`, and `zoom`).
-- `update()` and `draw()` — update and render its shapes.
-- `drawHiddenLine()` — render visible edge segments solid and occluded segments
-  dashed, checking all faces in the scene without changing `draw()`.
+- `update()` — update its shapes.
+- `draw()` — render visible edges solid and occluded edges dashed.
+- `drawBasic()` — render shapes using the original basic projection renderer.
+- `drawHiddenLine()` — explicitly render hidden-line output.
 - `explode(origin)` — apply an outward impulse to the shapes.
 - `cutShapesWithPlane(size)` — split shapes with a randomly placed plane.
 - `gravShapes()` — apply gravity based on the shapes' vertical positions.
@@ -128,8 +129,8 @@ by `Scene3D.cutShapesWithPlane()`.
 
 Static utilities for collecting and downloading SVG output.
 
-- `SVG.scenesToSVG(sceneOrScenes, width, height)` — return a complete SVG
-  document from one scene or an array of scenes.
+- `SVG.scenesToSVG(sceneOrScenes, width, height)` — compute hidden-line output
+  and return a complete SVG document from one scene or an array of scenes.
 - `SVG.downloadSVGFile(svgCode, fileName)` — download SVG text in the browser.
 
 The library uses p5.js global-mode functions and vectors; load p5.js before the

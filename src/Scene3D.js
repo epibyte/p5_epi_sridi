@@ -32,6 +32,10 @@ class Scene3D {
 	}
 
 	draw() {
+		this.drawHiddenLine();
+	}
+
+	drawBasic() {
 		push()
 		noFill();
 		stroke("darkred")
@@ -45,7 +49,7 @@ class Scene3D {
 		pop();
 	}
 
-	drawHiddenLine() {
+	drawHiddenLine({ render = true } = {}) {
 		const camera = this.cam;
 		const viewportSize = Math.min(this.w, this.h);
 		if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
@@ -249,7 +253,9 @@ class Scene3D {
 			}
 		}
 
-		for (const { shape } of shapeData) shape.drawPlotterData();
+		if (render) {
+			for (const { shape } of shapeData) shape.drawPlotterData();
+		}
 	}
 
 	explode(origin) {

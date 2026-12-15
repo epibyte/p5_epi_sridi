@@ -1,7 +1,10 @@
 class SVG {
 	static scenesToSVG(sceneOrScenes, width, height) {
 		const scenes = Array.isArray(sceneOrScenes) ? sceneOrScenes : [sceneOrScenes];
-		const sceneSVG = scenes.map((scene, index) => scene.toSVG(index)).join('');
+		const sceneSVG = scenes.map((scene, index) => {
+			scene.drawHiddenLine({ render: false });
+			return scene.toSVG(index);
+		}).join('');
 		return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
 			'<rect width="100%" height="100%" fill="white"/>\n' +
 			sceneSVG +
