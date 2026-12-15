@@ -381,7 +381,7 @@ var EpiSriDiPckg = (function (exports) {
 			this.shapes = shapes;
 			this.w = w;
 			this.h = h;
-			this.off = createVector(cx, cy);
+			this.off = createVector(cx, cy, 0);
 			this.cx = cx;
 			this.cy = cy;
 			
