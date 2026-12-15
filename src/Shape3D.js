@@ -26,7 +26,9 @@ class Shape3D {
 		this.drawFaces(this.lastPlotterData.back);
 		drawingContext.setLineDash([]);
 		
-		stroke(this.clr);
+		strokeWeight(1);
+		this.drawFaces(this.lastPlotterData.intersections || []);
+
 		strokeWeight(2);
 		this.drawFaces(this.lastPlotterData.front);
 		
@@ -71,6 +73,7 @@ class Shape3D {
 
 			appendPaths(this.lastPlotterData.front, 'id="fg-lines" fill="none" stroke-width="1.2"');
 			appendPaths(this.lastPlotterData.back, 'id="bg-lines" fill="none" stroke-width="0.5" stroke-dasharray="2,2" opacity="0.4"');
+			appendPaths(this.lastPlotterData.intersections || [], 'id="intersection-lines" fill="none" stroke-width="1"');
 		}
 
 		svg += ' </g>\n';
@@ -80,7 +83,7 @@ class Shape3D {
 		push();
 
 		this.lastPlotterData = {
-			front: [], back: []
+			front: [], back: [], intersections: []
 		};
 
 		for (let ngon of this.ngons) {

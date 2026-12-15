@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.10/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.11/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -85,7 +85,7 @@ Owns a collection of shapes, a viewport, and camera settings.
 - `setCam(camera)` — replace camera settings (`pos`, `fov`, and `zoom`).
 - `update()` — update its shapes.
 - `draw()` — call `drawHiddenLine()` to render visible edges solid and occluded
-  edges dashed, including intersection lines where separate shapes cross.
+  edges dashed, and render separate-shape intersections as solid 1-unit lines.
 - `drawBasic()` — render projected face edges without hidden-line removal,
   classifying camera-facing and back-facing faces by winding.
 - `drawHiddenLine()` — explicitly render hidden-line output.
@@ -114,6 +114,7 @@ does it infer outward orientation for open or non-manifold meshes.
 - `toSVG(shapeIndex)` — serialize its most recently drawn plotter paths.
 
 SVG groups use the shape's p5 color converted to a `#rrggbb` stroke value.
+Surface intersections are exported in their own solid, 1-unit stroke group.
 
 ### `Plane3D`
 

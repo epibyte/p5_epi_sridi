@@ -118,7 +118,9 @@ var EpiSriDiPckg = (function (exports) {
 			this.drawFaces(this.lastPlotterData.back);
 			drawingContext.setLineDash([]);
 			
-			stroke(this.clr);
+			strokeWeight(1);
+			this.drawFaces(this.lastPlotterData.intersections || []);
+
 			strokeWeight(2);
 			this.drawFaces(this.lastPlotterData.front);
 			
@@ -163,6 +165,7 @@ var EpiSriDiPckg = (function (exports) {
 
 				appendPaths(this.lastPlotterData.front, 'id="fg-lines" fill="none" stroke-width="1.2"');
 				appendPaths(this.lastPlotterData.back, 'id="bg-lines" fill="none" stroke-width="0.5" stroke-dasharray="2,2" opacity="0.4"');
+				appendPaths(this.lastPlotterData.intersections || [], 'id="intersection-lines" fill="none" stroke-width="1"');
 			}
 
 			svg += ' </g>\n';
@@ -172,7 +175,7 @@ var EpiSriDiPckg = (function (exports) {
 			push();
 
 			this.lastPlotterData = {
-				front: [], back: []
+				front: [], back: [], intersections: []
 			};
 
 			for (let ngon of this.ngons) {
@@ -405,8 +408,8 @@ var EpiSriDiPckg = (function (exports) {
 			const zoom = camera.zoom === undefined ? 2 : camera.zoom;
 			const focalLength = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
 			const shapeData = this.shapes.map(shape => {
-				shape.lastPlotterData = { front: [], back: [] };
-				return { shape, edges: [], edgeKeys: new Set() };
+				shape.lastPlotterData = { front: [], back: [], intersections: [] };
+				return { shape, edges: [], edgeKeys: new Set(), intersectionKeys: new Set() };
 			});
 			const triangles = [];
 			const geometryTriangles = [];
@@ -464,13 +467,13 @@ var EpiSriDiPckg = (function (exports) {
 				const key1 = pointKey(clippedEdge[0]);
 				const key2 = pointKey(clippedEdge[1]);
 				const edgeKey = key1 < key2 ? `${key1}|${key2}` : `${key2}|${key1}`;
-				if (shapeDataItem.edgeKeys.has(edgeKey)) return;
-				shapeDataItem.edgeKeys.add(edgeKey);
+				if (shapeDataItem.intersectionKeys.has(edgeKey)) return;
+				shapeDataItem.intersectionKeys.add(edgeKey);
 
 				const a = project(clippedEdge[0]);
 				const b = project(clippedEdge[1]);
 				if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-8) {
-					shapeDataItem.edges.push({ a, b });
+					shapeDataItem.edges.push({ a, b, intersection: true });
 				}
 			};
 			const pointInTriangle3D = (point, triangle) => {
@@ -702,18 +705,21 @@ var EpiSriDiPckg = (function (exports) {
 						}
 
 						const hidden = nearestDepth < edgeDepth - 1e-3;
-						const target = hidden ? shape.lastPlotterData.back : shape.lastPlotterData.front;
+						const target = edge.intersection
+							? shape.lastPlotterData.intersections
+							: hidden ? shape.lastPlotterData.back : shape.lastPlotterData.front;
+						const groupHidden = edge.intersection ? false : hidden;
 						const endPoint = t => {
 							const point = edgePointAt(edge, t);
 							return createVector(point.x, point.y, 0);
 						};
 
-						if (previousGroup && previousGroup.hidden === hidden) {
+						if (previousGroup && previousGroup.hidden === groupHidden) {
 							previousGroup.points.push(endPoint(t1));
 						} else {
 							const points = [endPoint(t0), endPoint(t1)];
 							target.push(points);
-							previousGroup = { hidden, points };
+							previousGroup = { hidden: groupHidden, points };
 						}
 					}
 				}
