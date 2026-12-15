@@ -99,11 +99,11 @@ class Scene3D {
 			}
 
 			if (ngonsA.length) {
-				let shA = new Shape3D(ngonsA, getDevColor(sh.clr));
+				let shA = new Shape3D(ngonsA, sh.clr);
 				newShapes.push(shA);
 			}
 			if (ngonsB.length) {
-				let shB = new Shape3D(ngonsB, getRandomColor());
+				let shB = new Shape3D(ngonsB, sh.clr);
 				newShapes.push(shB);
 			}
 		}

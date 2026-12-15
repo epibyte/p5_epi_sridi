@@ -1,7 +1,7 @@
 // run via: npx rollup -c
-// git tag v0.0.4
-// git push origin v0.0.4
-// call: https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.4/dist/p5-epi-sridi.js
+// git tag v0.0.5
+// git push origin v0.0.5
+// call: https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.5/dist/p5-epi-sridi.js
 import resolve from '@rollup/plugin-node-resolve';
 
 export default {
