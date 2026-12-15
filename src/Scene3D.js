@@ -59,6 +59,7 @@ class Scene3D {
 			return { shape, edges: [], edgeKeys: new Set() };
 		});
 		const triangles = [];
+		const geometryTriangles = [];
 
 		const interpolate = (a, b, t) => createVector(
 			a.x + (b.x - a.x) * t,
@@ -106,10 +107,118 @@ class Scene3D {
 		};
 		const pointKey = point => `${point.x.toFixed(5)},${point.y.toFixed(5)},${point.z.toFixed(5)}`;
 		const cross2D = (ax, ay, bx, by) => ax * by - ay * bx;
+		const addProjectedEdge = (shapeDataItem, start, end) => {
+			const clippedEdge = clipSegment(start, end);
+			if (!clippedEdge) return;
 
-		for (const { shape, edges, edgeKeys } of shapeData) {
+			const key1 = pointKey(clippedEdge[0]);
+			const key2 = pointKey(clippedEdge[1]);
+			const edgeKey = key1 < key2 ? `${key1}|${key2}` : `${key2}|${key1}`;
+			if (shapeDataItem.edgeKeys.has(edgeKey)) return;
+			shapeDataItem.edgeKeys.add(edgeKey);
+
+			const a = project(clippedEdge[0]);
+			const b = project(clippedEdge[1]);
+			if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-8) {
+				shapeDataItem.edges.push({ a, b });
+			}
+		};
+		const pointInTriangle3D = (point, triangle) => {
+			const [a, b, c] = triangle;
+			const v0 = p5.Vector.sub(c, a);
+			const v1 = p5.Vector.sub(b, a);
+			const v2 = p5.Vector.sub(point, a);
+			const dot00 = v0.dot(v0);
+			const dot01 = v0.dot(v1);
+			const dot02 = v0.dot(v2);
+			const dot11 = v1.dot(v1);
+			const dot12 = v1.dot(v2);
+			const denominator = dot00 * dot11 - dot01 * dot01;
+			if (Math.abs(denominator) < 1e-12) return false;
+
+			const u = (dot11 * dot02 - dot01 * dot12) / denominator;
+			const v = (dot00 * dot12 - dot01 * dot02) / denominator;
+			return u >= -1e-8 && v >= -1e-8 && u + v <= 1 + 1e-8;
+		};
+		const triangleIntersectionSegment = (triangleA, triangleB) => {
+			const normalA = p5.Vector.cross(
+				p5.Vector.sub(triangleA[1], triangleA[0]),
+				p5.Vector.sub(triangleA[2], triangleA[0])
+			);
+			const normalB = p5.Vector.cross(
+				p5.Vector.sub(triangleB[1], triangleB[0]),
+				p5.Vector.sub(triangleB[2], triangleB[0])
+			);
+			const normalAMagnitude = normalA.mag();
+			const normalBMagnitude = normalB.mag();
+			if (normalAMagnitude < 1e-10 || normalBMagnitude < 1e-10) return null;
+
+			const parallelism = p5.Vector.cross(normalA, normalB).mag() /
+				(normalAMagnitude * normalBMagnitude);
+			if (parallelism < 1e-8) return null;
+
+			const tolerance = 1e-6;
+			const points = [];
+			const addUniquePoint = point => {
+				if (!points.some(existing => p5.Vector.dist(existing, point) < 1e-5)) {
+					points.push(point);
+				}
+			};
+			const collectIntersections = (source, target, targetNormal, normalMagnitude) => {
+				for (let i = 0; i < 3; i++) {
+					const start = source[i];
+					const end = source[(i + 1) % 3];
+					const startDistance = p5.Vector.dot(
+						p5.Vector.sub(start, target[0]), targetNormal
+					) / normalMagnitude;
+					const endDistance = p5.Vector.dot(
+						p5.Vector.sub(end, target[0]), targetNormal
+					) / normalMagnitude;
+
+					if (Math.abs(startDistance) <= tolerance && pointInTriangle3D(start, target)) {
+						addUniquePoint(start);
+					}
+					if (Math.abs(endDistance) <= tolerance && pointInTriangle3D(end, target)) {
+						addUniquePoint(end);
+					}
+					if ((startDistance < -tolerance && endDistance > tolerance) ||
+						(startDistance > tolerance && endDistance < -tolerance)) {
+						const t = startDistance / (startDistance - endDistance);
+						const intersection = interpolate(start, end, t);
+						if (pointInTriangle3D(intersection, target)) addUniquePoint(intersection);
+					}
+				}
+			};
+
+			collectIntersections(triangleA, triangleB, normalB, normalBMagnitude);
+			collectIntersections(triangleB, triangleA, normalA, normalAMagnitude);
+			if (points.length < 2) return null;
+
+			let farthestPair = null;
+			let farthestDistance = 0;
+			for (let i = 0; i < points.length; i++) {
+				for (let j = i + 1; j < points.length; j++) {
+					const distance = p5.Vector.dist(points[i], points[j]);
+					if (distance > farthestDistance) {
+						farthestDistance = distance;
+						farthestPair = [points[i], points[j]];
+					}
+				}
+			}
+			return farthestDistance > tolerance ? farthestPair : null;
+		};
+
+		for (let shapeIndex = 0; shapeIndex < shapeData.length; shapeIndex++) {
+			const { shape, edges, edgeKeys } = shapeData[shapeIndex];
 			for (const face of shape.ngons) {
 				if (face.length < 2) continue;
+
+				for (let i = 1; i < face.length - 1; i++) {
+					geometryTriangles.push({
+						triangle: [face[0], face[i], face[i + 1]],
+						shapeIndex
+					});
+				}
 
 				const clippedFace = clipPolygon(face);
 				if (clippedFace.length >= 3) {
@@ -139,6 +248,19 @@ class Scene3D {
 					const a = project(clippedEdge[0]);
 					const b = project(clippedEdge[1]);
 					if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-8) edges.push({ a, b });
+				}
+			}
+		}
+
+		for (let i = 0; i < geometryTriangles.length; i++) {
+			const triangleA = geometryTriangles[i];
+			for (let j = i + 1; j < geometryTriangles.length; j++) {
+				const triangleB = geometryTriangles[j];
+				if (triangleA.shapeIndex === triangleB.shapeIndex) continue;
+
+				const intersection = triangleIntersectionSegment(triangleA.triangle, triangleB.triangle);
+				if (intersection) {
+					addProjectedEdge(shapeData[triangleA.shapeIndex], intersection[0], intersection[1]);
 				}
 			}
 		}
