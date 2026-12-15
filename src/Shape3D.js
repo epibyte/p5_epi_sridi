@@ -65,7 +65,7 @@ class Shape3D {
 		svg += ' </g>\n';
 		return svg;
 	}
-	drawPrj(off, { pos, fov = 45, zoom = 2} ) {
+	drawPrj(off, { pos, fov = 45, zoom = 2 }, viewportSize) {
 		push();
 		// translate(off.x, off.y)
 
@@ -76,7 +76,7 @@ class Shape3D {
 		this.enforceOutwardFaceOrder();
 		for (let ngon of this.ngons) {
 			// 1. Umwandeln in 2D Screen-Koordinaten
-			const pts2D = this.camPrj(pos, ngon, fov, zoom).map((p) => p5.Vector.add(p, off));
+			const pts2D = this.camPrj(pos, ngon, fov, zoom, viewportSize).map((p) => p5.Vector.add(p, off));
 			// console.log("Shape3D.drawPrj()", ngon, pts2D); noLoop();
 			// let pts2D = ngon.map(pt => getScreenCoords(pt));
 
@@ -107,12 +107,14 @@ class Shape3D {
 			endShape();
 		}
 	}
-	camPrj(cam, pts, fov = 45, zoom = 1.0) {
+	camPrj(cam, pts, fov = 45, zoom = 1.0, viewportSize) {
+    if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
+        throw new RangeError('viewportSize must be a positive finite number.');
+    }
+
     const prj = [];
     
-    // Calculate focal length 'd' based on the canvas and FOV
-    // This ensures the "zoom" feels natural relative to your screen size
-    const d = (SZE / 2) / Math.tan(radians(fov) / 2) * zoom;
+    const d = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
 
     for (let p of pts) {
         // The distance from the camera to the point

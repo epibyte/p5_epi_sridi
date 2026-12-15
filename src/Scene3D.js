@@ -38,8 +38,9 @@ class Scene3D {
 		strokeWeight(1);
 		rectMode(CENTER);
 		// rect(0, 0, this.w, this.h)
+		const viewportSize = Math.min(this.w, this.h);
 		for (const sh of this.shapes) {
-			sh.drawPrj(this.off, this.cam); // this.cam
+			sh.drawPrj(this.off, this.cam, viewportSize);
 		}
 		pop();
 	}

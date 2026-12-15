@@ -157,7 +157,7 @@ var EpiSriDiPckg = (function (exports) {
 			svg += ' </g>\n';
 			return svg;
 		}
-		drawPrj(off, { pos, fov = 45, zoom = 2} ) {
+		drawPrj(off, { pos, fov = 45, zoom = 2 }, viewportSize) {
 			push();
 			// translate(off.x, off.y)
 
@@ -168,7 +168,7 @@ var EpiSriDiPckg = (function (exports) {
 			this.enforceOutwardFaceOrder();
 			for (let ngon of this.ngons) {
 				// 1. Umwandeln in 2D Screen-Koordinaten
-				const pts2D = this.camPrj(pos, ngon, fov, zoom).map((p) => p5.Vector.add(p, off));
+				const pts2D = this.camPrj(pos, ngon, fov, zoom, viewportSize).map((p) => p5.Vector.add(p, off));
 				// console.log("Shape3D.drawPrj()", ngon, pts2D); noLoop();
 				// let pts2D = ngon.map(pt => getScreenCoords(pt));
 
@@ -199,12 +199,14 @@ var EpiSriDiPckg = (function (exports) {
 				endShape();
 			}
 		}
-		camPrj(cam, pts, fov = 45, zoom = 1.0) {
+		camPrj(cam, pts, fov = 45, zoom = 1.0, viewportSize) {
+	    if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
+	        throw new RangeError('viewportSize must be a positive finite number.');
+	    }
+
 	    const prj = [];
 	    
-	    // Calculate focal length 'd' based on the canvas and FOV
-	    // This ensures the "zoom" feels natural relative to your screen size
-	    const d = (SZE / 2) / Math.tan(radians(fov) / 2) * zoom;
+	    const d = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
 
 	    for (let p of pts) {
 	        // The distance from the camera to the point
@@ -411,8 +413,9 @@ var EpiSriDiPckg = (function (exports) {
 			strokeWeight(1);
 			rectMode(CENTER);
 			// rect(0, 0, this.w, this.h)
+			const viewportSize = Math.min(this.w, this.h);
 			for (const sh of this.shapes) {
-				sh.drawPrj(this.off, this.cam); // this.cam
+				sh.drawPrj(this.off, this.cam, viewportSize);
 			}
 			pop();
 		}

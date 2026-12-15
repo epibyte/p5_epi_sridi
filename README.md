@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.2/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.3/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -23,8 +23,6 @@ p5.js global mode, as provided by OpenProcessing.
 This sketch creates and draws a tetrahedron. Press **S** to download an SVG.
 
 ```js
-// Shape3D.camPrj uses SZE when calculating its focal length.
-const SZE = 400;
 let scene;
 
 function setup() {
@@ -45,6 +43,7 @@ function setup() {
   ];
 
   const shape = new EpiSriDiPckg.Shape3D(faces, color(80, 130, 200));
+  shape.explode(p5.Vector.random3D().mult(r), 1.5);
   scene = new EpiSriDiPckg.Scene3D([shape], width, height, width / 2, height / 2);
 }
 
@@ -93,7 +92,8 @@ Represents a 3D object as an array of polygon faces. Each face is an array of
 p5 vectors.
 
 - `new Shape3D(faces, color)` — create a shape from polygon faces.
-- `update()` and `drawPrj(offset, camera)` — update and project the shape.
+- `update()` and `drawPrj(offset, camera, viewportSize)` — update and project
+  the shape for the given viewport size.
 - `setGravity(vector)` — set its gravity acceleration.
 - `explode(origin, force)` — apply an impulse and rotation.
 - `toSVG(shapeIndex)` — serialize its most recently drawn plotter paths.
