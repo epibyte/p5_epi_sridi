@@ -12,39 +12,46 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.5/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.7/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
 p5.js global mode, as provided by OpenProcessing.
 
-### Minimal sketch
+### Cut and animate a tetrahedron
 
-This sketch creates and draws a tetrahedron. Press **S** to download an SVG.
+This sketch creates a tetrahedron, cuts it with a plane, and animates the
+resulting pieces. Press **S** to download an SVG.
 
 ```js
 let scene;
 
 function setup() {
-  createCanvas(480, 480);
+  createCanvas(windowWidth, windowHeight);
+  frameRate(30);
+  strokeJoin(ROUND);
 
-  const r = 90;
-  const vertices = [
-    createVector(0, -r, 0),
-    createVector(-r, r, r),
-    createVector(r, r, r),
-    createVector(0, r, -r)
-  ];
-  const faces = [
-    [vertices[0], vertices[2], vertices[1]],
-    [vertices[0], vertices[3], vertices[2]],
-    [vertices[0], vertices[1], vertices[3]],
-    [vertices[1], vertices[2], vertices[3]]
-  ];
+  function getTetrahedronFaces(r = 90) {
+    const vertices = [
+      createVector(0, -r, 0),
+      createVector(-r, r, r),
+      createVector(r, r, r),
+      createVector(0, r, -r)
+    ];
+    const faces = [
+      [vertices[0], vertices[2], vertices[1]],
+      [vertices[0], vertices[3], vertices[2]],
+      [vertices[0], vertices[1], vertices[3]],
+      [vertices[1], vertices[2], vertices[3]]
+    ];
+    return faces;
+  }
 
-  const shape = new EpiSriDiPckg.Shape3D(faces, color(80, 130, 200));
-  shape.explode(p5.Vector.random3D().mult(r), 1.5);
+  const sze = min(width, height) * 0.2;
+  const shape = new EpiSriDiPckg.Shape3D(getTetrahedronFaces(sze), color("navy"));
   scene = new EpiSriDiPckg.Scene3D([shape], width, height, width / 2, height / 2);
+  scene.cutShapesWithPlane();
+  scene.explode(p5.Vector.random3D().mult(sze));
 }
 
 function draw() {
@@ -77,14 +84,12 @@ Owns a collection of shapes, a viewport, and camera settings.
 - `new Scene3D(shapes, width, height, centerX, centerY)` — create a scene.
 - `setCam(camera)` — replace camera settings (`pos`, `fov`, and `zoom`).
 - `update()` and `draw()` — update and render its shapes.
+- `drawHiddenLine()` — render visible edge segments solid and occluded segments
+  dashed, checking all faces in the scene without changing `draw()`.
 - `explode(origin)` — apply an outward impulse to the shapes.
 - `cutShapesWithPlane(size)` — split shapes with a randomly placed plane.
 - `gravShapes()` — apply gravity based on the shapes' vertical positions.
 - `toSVG(sceneIndex)` — return this scene's SVG group fragment.
-
-`cutShapesWithPlane()` currently uses the sketch-level p5 helpers
-`getRandomColor()` and `getDevColor()` to color the resulting pieces. Define
-those functions in the sketch before calling it.
 
 ### `Shape3D`
 
@@ -104,6 +109,8 @@ does it infer outward orientation for open or non-manifold meshes.
 - `setGravity(vector)` — set its gravity acceleration.
 - `explode(origin, force)` — apply an impulse and rotation.
 - `toSVG(shapeIndex)` — serialize its most recently drawn plotter paths.
+
+SVG groups use the shape's p5 color converted to a `#rrggbb` stroke value.
 
 ### `Plane3D`
 

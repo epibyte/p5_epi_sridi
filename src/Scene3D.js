@@ -45,6 +45,213 @@ class Scene3D {
 		pop();
 	}
 
+	drawHiddenLine() {
+		const camera = this.cam;
+		const viewportSize = Math.min(this.w, this.h);
+		if (!Number.isFinite(viewportSize) || viewportSize <= 0) {
+			throw new RangeError('Scene width and height must be positive finite numbers.');
+		}
+
+		const nearPlane = 0.1;
+		const fov = camera.fov === undefined ? 45 : camera.fov;
+		const zoom = camera.zoom === undefined ? 2 : camera.zoom;
+		const focalLength = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
+		const shapeData = this.shapes.map(shape => {
+			shape.lastPlotterData = { front: [], back: [] };
+			return { shape, edges: [], edgeKeys: new Set() };
+		});
+		const triangles = [];
+
+		const interpolate = (a, b, t) => createVector(
+			a.x + (b.x - a.x) * t,
+			a.y + (b.y - a.y) * t,
+			a.z + (b.z - a.z) * t
+		);
+		const clipPolygon = polygon => {
+			const clipped = [];
+			for (let i = 0; i < polygon.length; i++) {
+				const p1 = polygon[i];
+				const p2 = polygon[(i + 1) % polygon.length];
+				const d1 = p1.z - camera.pos.z;
+				const d2 = p2.z - camera.pos.z;
+				const inside1 = d1 >= nearPlane;
+				const inside2 = d2 >= nearPlane;
+
+				if (inside1 && inside2) {
+					clipped.push(p2);
+				} else if (inside1 && !inside2) {
+					clipped.push(interpolate(p1, p2, (nearPlane - d1) / (d2 - d1)));
+				} else if (!inside1 && inside2) {
+					clipped.push(interpolate(p1, p2, (nearPlane - d1) / (d2 - d1)), p2);
+				}
+			}
+			return clipped;
+		};
+		const clipSegment = (start, end) => {
+			const d1 = start.z - camera.pos.z;
+			const d2 = end.z - camera.pos.z;
+			if (d1 < nearPlane && d2 < nearPlane) return null;
+			if (d1 < nearPlane) {
+				start = interpolate(start, end, (nearPlane - d1) / (d2 - d1));
+			} else if (d2 < nearPlane) {
+				end = interpolate(start, end, (nearPlane - d1) / (d2 - d1));
+			}
+			return [start, end];
+		};
+		const project = point => {
+			const depth = point.z - camera.pos.z;
+			return {
+				x: this.off.x + ((point.x - camera.pos.x) * focalLength) / depth,
+				y: this.off.y + ((point.y - camera.pos.y) * focalLength) / depth,
+				depth
+			};
+		};
+		const pointKey = point => `${point.x.toFixed(5)},${point.y.toFixed(5)},${point.z.toFixed(5)}`;
+		const cross2D = (ax, ay, bx, by) => ax * by - ay * bx;
+
+		for (const { shape, edges, edgeKeys } of shapeData) {
+			for (const face of shape.ngons) {
+				if (face.length < 2) continue;
+
+				const clippedFace = clipPolygon(face);
+				if (clippedFace.length >= 3) {
+					const projectedFace = clippedFace.map(project);
+					for (let i = 1; i < projectedFace.length - 1; i++) {
+						const triangle = [projectedFace[0], projectedFace[i], projectedFace[i + 1]];
+						const area = cross2D(
+							triangle[1].x - triangle[0].x,
+							triangle[1].y - triangle[0].y,
+							triangle[2].x - triangle[0].x,
+							triangle[2].y - triangle[0].y
+						);
+						if (Math.abs(area) > 1e-8) triangles.push(triangle);
+					}
+				}
+
+				for (let i = 0; i < face.length; i++) {
+					const clippedEdge = clipSegment(face[i], face[(i + 1) % face.length]);
+					if (!clippedEdge) continue;
+
+					const key1 = pointKey(clippedEdge[0]);
+					const key2 = pointKey(clippedEdge[1]);
+					const edgeKey = key1 < key2 ? `${key1}|${key2}` : `${key2}|${key1}`;
+					if (edgeKeys.has(edgeKey)) continue;
+					edgeKeys.add(edgeKey);
+
+					const a = project(clippedEdge[0]);
+					const b = project(clippedEdge[1]);
+					if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-8) edges.push({ a, b });
+				}
+			}
+		}
+
+		const triangleInverseDepthAt = (point, triangle) => {
+			const [a, b, c] = triangle;
+			const v0x = b.x - a.x, v0y = b.y - a.y;
+			const v1x = c.x - a.x, v1y = c.y - a.y;
+			const v2x = point.x - a.x, v2y = point.y - a.y;
+			const d00 = v0x * v0x + v0y * v0y;
+			const d01 = v0x * v1x + v0y * v1y;
+			const d02 = v0x * v2x + v0y * v2y;
+			const d11 = v1x * v1x + v1y * v1y;
+			const d12 = v1x * v2x + v1y * v2y;
+			const denominator = d00 * d11 - d01 * d01;
+			if (Math.abs(denominator) < 1e-12) return null;
+
+			const weightB = (d11 * d02 - d01 * d12) / denominator;
+			const weightC = (d00 * d12 - d01 * d02) / denominator;
+			const weightA = 1 - weightB - weightC;
+			if (weightA < -1e-8 || weightB < -1e-8 || weightC < -1e-8) return null;
+
+			return weightA / a.depth + weightB / b.depth + weightC / c.depth;
+		};
+		const edgePointAt = (edge, t) => ({
+			x: edge.a.x + (edge.b.x - edge.a.x) * t,
+			y: edge.a.y + (edge.b.y - edge.a.y) * t
+		});
+		const edgeInverseDepthAt = (edge, t) => (1 - t) / edge.a.depth + t / edge.b.depth;
+		const segmentIntersectionParameter = (edge, c, d) => {
+			const rx = edge.b.x - edge.a.x, ry = edge.b.y - edge.a.y;
+			const sx = d.x - c.x, sy = d.y - c.y;
+			const denominator = cross2D(rx, ry, sx, sy);
+			if (Math.abs(denominator) < 1e-10) return null;
+
+			const qx = c.x - edge.a.x, qy = c.y - edge.a.y;
+			const t = cross2D(qx, qy, sx, sy) / denominator;
+			const u = cross2D(qx, qy, rx, ry) / denominator;
+			if (t > 1e-8 && t < 1 - 1e-8 && u >= -1e-8 && u <= 1 + 1e-8) return t;
+			return null;
+		};
+		const uniqueSortedParameters = parameters => parameters
+			.sort((a, b) => a - b)
+			.filter((value, index, sorted) => index === 0 || value - sorted[index - 1] > 1e-8);
+
+		for (const { shape, edges } of shapeData) {
+			for (const edge of edges) {
+				const boundaries = [0, 1];
+				for (const triangle of triangles) {
+					for (let i = 0; i < 3; i++) {
+						const intersection = segmentIntersectionParameter(edge, triangle[i], triangle[(i + 1) % 3]);
+						if (intersection !== null) boundaries.push(intersection);
+					}
+				}
+
+				const initialBoundaries = uniqueSortedParameters(boundaries);
+				const depthCrossings = [];
+				for (let i = 0; i < initialBoundaries.length - 1; i++) {
+					const t0 = initialBoundaries[i], t1 = initialBoundaries[i + 1];
+					const midpoint = edgePointAt(edge, (t0 + t1) * 0.5);
+					for (const triangle of triangles) {
+						if (triangleInverseDepthAt(midpoint, triangle) === null) continue;
+						const inverseDepth0 = triangleInverseDepthAt(edgePointAt(edge, t0), triangle);
+						const inverseDepth1 = triangleInverseDepthAt(edgePointAt(edge, t1), triangle);
+						if (inverseDepth0 === null || inverseDepth1 === null) continue;
+
+						const difference0 = edgeInverseDepthAt(edge, t0) - inverseDepth0;
+						const difference1 = edgeInverseDepthAt(edge, t1) - inverseDepth1;
+						if (difference0 * difference1 < 0) {
+							depthCrossings.push(t0 + (t1 - t0) * difference0 / (difference0 - difference1));
+						}
+					}
+				}
+
+				const parameters = uniqueSortedParameters(initialBoundaries.concat(depthCrossings));
+				let previousGroup = null;
+				for (let i = 0; i < parameters.length - 1; i++) {
+					const t0 = parameters[i], t1 = parameters[i + 1];
+					if (t1 - t0 < 1e-8) continue;
+					const midpoint = edgePointAt(edge, (t0 + t1) * 0.5);
+					const edgeDepth = 1 / edgeInverseDepthAt(edge, (t0 + t1) * 0.5);
+					let nearestDepth = Infinity;
+
+					for (const triangle of triangles) {
+						const inverseDepth = triangleInverseDepthAt(midpoint, triangle);
+						if (inverseDepth !== null && inverseDepth > 0) {
+							nearestDepth = Math.min(nearestDepth, 1 / inverseDepth);
+						}
+					}
+
+					const hidden = nearestDepth < edgeDepth - 1e-3;
+					const target = hidden ? shape.lastPlotterData.back : shape.lastPlotterData.front;
+					const endPoint = t => {
+						const point = edgePointAt(edge, t);
+						return createVector(point.x, point.y, 0);
+					};
+
+					if (previousGroup && previousGroup.hidden === hidden) {
+						previousGroup.points.push(endPoint(t1));
+					} else {
+						const points = [endPoint(t0), endPoint(t1)];
+						target.push(points);
+						previousGroup = { hidden, points };
+					}
+				}
+			}
+		}
+
+		for (const { shape } of shapeData) shape.drawPlotterData();
+	}
+
 	explode(origin) {
 		for (const sh of this.shapes) {
 			sh.explode(origin, 1.5);

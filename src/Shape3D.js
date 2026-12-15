@@ -46,8 +46,20 @@ class Shape3D {
 		return `M ${points.map(point => `${point.x} ${point.y}`).join(' L ')}`;
 	}
 
+	toSVGHexColor() {
+		const channels = [red(this.clr), green(this.clr), blue(this.clr)];
+		if (channels.some(channel => !Number.isFinite(channel))) {
+			throw new TypeError('Shape color must be a valid p5 color to export SVG.');
+		}
+
+		const hex = channels.map(channel =>
+			Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0')
+		);
+		return `#${hex.join('')}`;
+	}
+
 	toSVG(shapeIndex = 0) {
-		let svg = ` <g id="shape-${shapeIndex}" fill="none" stroke="black">\n`;
+		let svg = ` <g id="shape-${shapeIndex}" fill="none" stroke="${this.toSVGHexColor()}">\n`;
 
 		if (this.lastPlotterData) {
 			const appendPaths = (paths, attributes) => {
@@ -59,8 +71,8 @@ class Shape3D {
 				svg += '  </g>\n';
 			};
 
-			appendPaths(this.lastPlotterData.front, 'id="fg-lines" fill="none" stroke="black" stroke-width="1.2"');
-			appendPaths(this.lastPlotterData.back, 'id="bg-lines" fill="none" stroke="black" stroke-width="0.5" stroke-dasharray="2,2" opacity="0.4"');
+			appendPaths(this.lastPlotterData.front, 'id="fg-lines" fill="none" stroke-width="1.2"');
+			appendPaths(this.lastPlotterData.back, 'id="bg-lines" fill="none" stroke-width="0.5" stroke-dasharray="2,2" opacity="0.4"');
 		}
 
 		svg += ' </g>\n';
