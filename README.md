@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.12/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.13/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -86,7 +86,7 @@ Owns a collection of shapes, a viewport, and camera settings.
 - `update()` — update its shapes.
 - `draw()` — call `drawHiddenLine()` to render visible edges solid and occluded
   edges dashed, and render visible separate-shape intersections as solid
-  1-unit lines.
+  0.5-unit lines.
 - `drawBasic()` — render projected face edges without hidden-line removal,
   classifying camera-facing and back-facing faces by winding.
 - `drawHiddenLine()` — explicitly render hidden-line output.

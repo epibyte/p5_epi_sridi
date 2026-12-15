@@ -26,7 +26,7 @@ class Shape3D {
 		this.drawFaces(this.lastPlotterData.back);
 		drawingContext.setLineDash([]);
 		
-		strokeWeight(1);
+		strokeWeight(0.5);
 		this.drawFaces(this.lastPlotterData.intersections || []);
 
 		strokeWeight(2);
