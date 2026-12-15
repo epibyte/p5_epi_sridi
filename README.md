@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.3/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.4/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -89,7 +89,14 @@ those functions in the sketch before calling it.
 ### `Shape3D`
 
 Represents a 3D object as an array of polygon faces. Each face is an array of
-p5 vectors.
+p5 vectors, listed cyclically around the face boundary.
+
+For reliable front/back classification and plane cutting, provide a closed
+mesh with consistent face winding: adjacent faces must traverse their shared
+edge in opposite directions. `Shape3D` copies the input vertices and uses the
+mesh's signed volume to correct the global winding by reversing all faces when
+needed. It does not repair individual faces with inconsistent winding, nor
+does it infer outward orientation for open or non-manifold meshes.
 
 - `new Shape3D(faces, color)` — create a shape from polygon faces.
 - `update()` and `drawPrj(offset, camera, viewportSize)` — update and project

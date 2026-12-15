@@ -50,8 +50,8 @@ class Plane3D {
 		}
 
 		return {
-			sideA: sideA.filter(Boolean),
-			sideB: sideB.filter(Boolean)
+			sideA: this.uniquePoints(sideA),
+			sideB: this.uniquePoints(sideB)
 		};
 	}
 

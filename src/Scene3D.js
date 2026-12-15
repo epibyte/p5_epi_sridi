@@ -92,23 +92,18 @@ class Scene3D {
 				if (uniquePts.length >= 3) {
 					plane.sortPoints(uniquePts);
 
-					// adding face on intersection points to close shape
-					ngonsA.push([...uniquePts]);
-					// for face B copy and reverse (for normal-direction)
-					let revPts = [...uniquePts].reverse();
-					ngonsB.push(revPts);
+					// sortPoints follows the plane normal, so the positive side needs the reverse winding
+					ngonsA.push([...uniquePts].reverse());
+					ngonsB.push([...uniquePts]);
 				}
 			}
 
-			// Am Ende der Funktion, wenn die Shapes erstellt werden:
 			if (ngonsA.length) {
 				let shA = new Shape3D(ngonsA, getDevColor(sh.clr));
-				shA.enforceOutwardFaceOrder(); // <--- NEU
 				newShapes.push(shA);
 			}
 			if (ngonsB.length) {
 				let shB = new Shape3D(ngonsB, getRandomColor());
-				shB.enforceOutwardFaceOrder(); // <--- NEU
 				newShapes.push(shB);
 			}
 		}

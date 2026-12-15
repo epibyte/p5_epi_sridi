@@ -2,11 +2,11 @@ class Shape3D {
 	// constructor n-edges
 	// ngons = [ [v1, v2, v3, v4], [v5, v6, v7, v8], ... ]
 	constructor(ngons, clr) {
-		// Tiefe Kopie, um Referenzfehler zu vermeiden
+		// deep copy, to avoid modifying the original points outside this class
 		this.ngons = ngons.map(ngon => ngon.map(pt => pt.copy()));
 		this.clr = clr;
 
-		// Physik & Rotation (unverändert)
+		// physics & rotation
 		this.vel = createVector(0, 0, 0);
 		this.acc = createVector(0, 0, 0);
 		this.applyGravity = createVector(0, 0, 0);
@@ -14,6 +14,7 @@ class Shape3D {
 		this.rotVel = createVector(0, 0, 0);
 
 		this.genBbox();
+		this.orientOutward();
 	}
 
 	drawPlotterData() {
@@ -21,13 +22,13 @@ class Shape3D {
 		push();
 		noFill()
 		
-		stroke(128);
-		strokeWeight(1);
+		stroke(this.clr);
+		strokeWeight(0.5);
 		drawingContext.setLineDash([2, 3]);
 		this.drawFaces(this.lastPlotterData.back);
 		drawingContext.setLineDash([]);
 		
-		stroke(32);
+		stroke(this.clr);
 		strokeWeight(2);
 		this.drawFaces(this.lastPlotterData.front);
 		
@@ -67,20 +68,16 @@ class Shape3D {
 	}
 	drawPrj(off, { pos, fov = 45, zoom = 2 }, viewportSize) {
 		push();
-		// translate(off.x, off.y)
 
 		this.lastPlotterData = {
 			front: [], back: []
 		};
 
-		this.enforceOutwardFaceOrder();
 		for (let ngon of this.ngons) {
-			// 1. Umwandeln in 2D Screen-Koordinaten
+			// calculate projected 2D points
 			const pts2D = this.camPrj(pos, ngon, fov, zoom, viewportSize).map((p) => p5.Vector.add(p, off));
-			// console.log("Shape3D.drawPrj()", ngon, pts2D); noLoop();
-			// let pts2D = ngon.map(pt => getScreenCoords(pt));
 
-			// 2. Shoelace-Algorithmus (Flächeninhalt im 2D Raum)
+			// Shoelace-Algorithmus (area in 2D space)
 			let area2D = 0;
 			for (let i = 0; i < pts2D.length; i++) {
 				let j = (i + 1) % pts2D.length;
@@ -117,21 +114,16 @@ class Shape3D {
     const d = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
 
     for (let p of pts) {
-        // The distance from the camera to the point
+        // distance from the camera to the point
         const relativeZ = p.z - cam.z;
 
         // Important: If relativeZ is 0 or negative, the point is 
         // behind the camera lens and cannot be projected.
         if (relativeZ <= 0.1) continue; 
 
-        // Project X and Y
-        // We subtract cam.x/y to get the position relative to the camera
+        // project x and y to 2D using the perspective projection formula
         let x = ((p.x - cam.x) * d) / relativeZ;
         let y = ((p.y - cam.y) * d) / relativeZ;
-
-        // Offset the result so (0,0) is in the center of your plotter area
-        // x += width / 2;
-        // y += height / 2;
 
         prj.push(createVector(x, y, p.z));
     }
@@ -145,8 +137,8 @@ class Shape3D {
 	update() {
 		if (!this.ngons || this.ngons.length === 0) return;
 
-		// 1. Rotation berechnen (muss VOR der Translation passieren)
-		if (this.rotVel.mag() > 0.0001) { // Nur wenn nötig
+		// apply rotation only if rotation velocity is significant
+		if (this.rotVel.mag() > 0.0001) { // when negligible, skip rotation to avoid jitter
 			this.applyRotation(this.rotVel);
 		}
 
@@ -155,64 +147,45 @@ class Shape3D {
 		this.vel.add(this.acc);
 		this.translate(this.vel);
 
-		// 3. WICHTIG: Die Bounding Box muss nach jeder Rotation/Translation neu berechnet werden!
+		// calculate bounding box after translation and rotation
 		this.genBbox();
 
-		// Dämpfung 
+		// dampen rotation and velocity to simulate friction and air resistance
 		this.rotVel.mult(0.98);
 		this.vel.mult(0.99);
 		this.acc.mult(0);
 
-		this.enforceOutwardFaceOrder();
 	}
 
 	applyRotation(rVel) {
-		// Wir müssen um den Mittelpunkt des Objekts rotieren!
+		// rotate thru center of bounding box
 		let c = this.bbox.center;
 
 		for (const ngon of this.ngons) {
 			for (const pt of ngon) {
-				// 1. Punkt zum Ursprung (0,0,0) verschieben (relativ zum Center)
+				// all pts are rotated around the center of the bounding box
 				pt.sub(c);
 
-				// 2. Nacheinander um alle Achsen rotieren
+				// rotate axis
 				if (rVel.x !== 0) {
-					// this.rotateAxis(pt, rVel.x, 'x');
 					let y = pt.y, z = pt.z;
 					pt.y = y * cos(rVel.x) - z * sin(rVel.x);
 					pt.z = y * sin(rVel.x) + z * cos(rVel.x);
 				}
 				if (rVel.y !== 0) {
-					// this.rotateAxis(pt, rVel.y, 'y');
 					let x = pt.x, z = pt.z;
 					pt.x = x * cos(rVel.y) + z * sin(rVel.y);
 					pt.z = -x * sin(rVel.y) + z * cos(rVel.y);
 				}
 				if (rVel.z !== 0) {
-					// this.rotateAxis(pt, rVel.z, 'z');
 					let x = pt.x, y = pt.y;
 					pt.x = x * cos(rVel.z) - y * sin(rVel.z);
 					pt.y = x * sin(rVel.z) + y * cos(rVel.z);
 				}
 
-				// 3. Punkt zurück verschieben
+				// move back to original position
 				pt.add(c);
 			}
-		}
-	}
-	rotateAxis_(v, angle, axis) {
-		if (axis === 'x') {
-			let y = v.y, z = v.z;
-			v.y = y * cos(angle) - z * sin(angle);
-			v.z = y * sin(angle) + z * cos(angle);
-		} else if (axis === 'y') {
-			let x = v.x, z = v.z;
-			v.x = x * cos(angle) + z * sin(angle);
-			v.z = -x * sin(angle) + z * cos(angle);
-		} else if (axis === 'z') {
-			let x = v.x, y = v.y;
-			v.x = x * cos(angle) - y * sin(angle);
-			v.y = x * sin(angle) + y * cos(angle);
 		}
 	}
 
@@ -235,26 +208,18 @@ class Shape3D {
 		this.rotVel = createVector(random(-0.1, 0.1) * force, random(-0.1, 0.1) * force, random(-0.1, 0.1) * force);
 	}
 
-	enforceOutwardFaceOrder(dbg = false) {
-		let center = this.bbox.center;
-
-		for (let ngon of this.ngons) {
-			if (ngon.length < 3) continue;
-
-			// 1. Berechne die Normale der Fläche
-			let v1 = p5.Vector.sub(ngon[1], ngon[0]);
-			let v2 = p5.Vector.sub(ngon[2], ngon[0]);
-			let n = v1.cross(v2);
-
-			// 2. Vektor vom Schwerpunkt des Objekts zu einem Punkt der Fläche
-			let toFace = p5.Vector.sub(ngon[0], center);
-
-			// 3. Wenn die Normale nach INNEN zeigt (Winkel > 90° zum Zentrumsvektor),
-			// drehen wir die Punktreihenfolge um.
-			if (n.dot(toFace) < 0) {
-				ngon.reverse();
-				if (dbg) console.log("enforceOutwardFaceOrder(): reversed")
+	orientOutward() {
+		// Signed volume determines global winding for closed, consistently wound meshes.
+		let signedVolume = 0;
+		for (const ngon of this.ngons) {
+			for (let i = 1; i < ngon.length - 1; i++) {
+				const triangleNormal = p5.Vector.cross(ngon[i], ngon[i + 1]);
+				signedVolume += p5.Vector.dot(ngon[0], triangleNormal);
 			}
+		}
+
+		if (signedVolume < 0) {
+			for (const ngon of this.ngons) ngon.reverse();
 		}
 	}
 
