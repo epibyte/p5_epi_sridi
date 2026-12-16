@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.15/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.16/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -109,8 +109,9 @@ needed. It does not repair individual faces with inconsistent winding, nor
 does it infer outward orientation for open or non-manifold meshes.
 
 - `new Shape3D(faces, color)` — create a shape from polygon faces.
-- `await Shape3D.fromOBJFile(filename, color)` — load an OBJ file and return a
-  shape. Uses p5.js `loadStrings()`.
+- `await Shape3D.fromOBJFile(filename, color)` — asynchronously load an OBJ file
+  and return a shape. Uses p5.js `loadStrings()`; call it with `await` inside an
+  `async` function.
 - `Shape3D.fromOBJData(data, color)` — create a shape from OBJ text or an array
   of lines, such as data returned by `loadStrings()`.
 - `update()` and `drawPrj(offset, camera, viewportSize)` — update and project
@@ -118,6 +119,9 @@ does it infer outward orientation for open or non-manifold meshes.
 - `setGravity(vector)` — set its gravity acceleration.
 - `setDamping(rotation, velocity)` — set rotational and linear velocity
   damping coefficients in the range `0`–`1` (defaults: `0.98`, `0.99`).
+- `scale(factor, center)` — uniformly scale the geometry around `center`, or
+  around the bounding-box center when omitted. The factor must be positive.
+- `translate(vector)` — move the shape by a p5 vector.
 - `explode(origin, force)` — apply an impulse and rotation.
 - `toSVG(shapeIndex)` — serialize its most recently drawn plotter paths.
 
@@ -128,11 +132,33 @@ ignored. The supplied color is used for the entire shape; OBJ/MTL colors are
 not applied.
 
 OBJ factories return a `Shape3D`, not a scene. Add the result to a scene as
-usual:
+usual. Since `fromOBJFile()` is asynchronous, wait for it before creating or
+drawing the scene. In p5.js, pause drawing while the model loads:
 
 ```js
-const shape = await EpiSriDiPckg.Shape3D.fromOBJFile('models/model.obj', color('navy'));
-const scene = new EpiSriDiPckg.Scene3D([shape], width, height);
+let scene;
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  noLoop();
+  loadObjScene();
+}
+
+async function loadObjScene() {
+  const shape = await EpiSriDiPckg.Shape3D.fromOBJFile(
+    'models/model.obj',
+    color('navy')
+  );
+  scene = new EpiSriDiPckg.Scene3D([shape], width, height);
+  loop();
+}
+
+function draw() {
+  if (!scene) return;
+  background(250);
+  scene.update();
+  scene.draw();
+}
 ```
 
 SVG groups use the shape's p5 color converted to a `#rrggbb` stroke value.

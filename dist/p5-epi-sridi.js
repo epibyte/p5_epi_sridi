@@ -370,6 +370,31 @@ var EpiSriDiPckg = (function (exports) {
 			}
 		}
 
+		scale(f, center = null) {
+			if (!Number.isFinite(f) || f <= 0) {
+				throw new RangeError('Scale factor must be a positive finite number.');
+			}
+			if (!this.bbox) {
+				throw new RangeError('Cannot scale a shape without geometry.');
+			}
+
+			const pivot = center === null
+				? this.bbox.center.copy()
+				: Number.isFinite(center.x) && Number.isFinite(center.y) && Number.isFinite(center.z)
+					? createVector(center.x, center.y, center.z)
+					: null;
+			if (!pivot) {
+				throw new TypeError('Scale center must be null or have finite x, y, and z coordinates.');
+			}
+
+			for (const ngon of this.ngons) {
+				for (const pt of ngon) {
+					pt.sub(pivot).mult(f).add(pivot);
+				}
+			}
+			this.genBbox();
+		}
+
 		explode(originVec, force = 5.0) {
 			if (!this.ngons || this.ngons.length === 0) return;
 			let dir = p5.Vector.sub(this.bbox.center, originVec);
