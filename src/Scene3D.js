@@ -381,9 +381,9 @@ class Scene3D {
 		}
 	}
 
-	explode(origin) {
+	explode(origin, f = 1.5) {
 		for (const sh of this.shapes) {
-			sh.explode(origin, 1.5);
+			sh.explode(origin, f);
 		}
 	}
 

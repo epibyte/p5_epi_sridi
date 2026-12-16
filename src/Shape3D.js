@@ -16,6 +16,59 @@ class Shape3D {
 		this.orientOutward();
 	}
 
+	static async fromOBJFile(filename, color) {
+		const data = await loadStrings(filename);
+		return Shape3D.fromOBJData(data, color);
+	}
+
+	static fromOBJData(data, color) {
+		if (typeof data !== 'string' && !Array.isArray(data)) {
+			throw new TypeError('OBJ data must be a string or an array of lines.');
+		}
+
+		const lines = typeof data === 'string' ? data.split(/\r?\n/) : data;
+		const vertices = [];
+		const faces = [];
+
+		for (let lineNumber = 0; lineNumber < lines.length; lineNumber++) {
+			if (typeof lines[lineNumber] !== 'string') {
+				throw new TypeError(`OBJ line ${lineNumber + 1} must be a string.`);
+			}
+
+			const parts = lines[lineNumber].split('#', 1)[0].trim().split(/\s+/);
+			if (!parts[0]) continue;
+
+			if (parts[0] === 'v') {
+				const coordinates = parts.slice(1, 4).map(Number);
+				if (coordinates.length !== 3 || coordinates.some(value => !Number.isFinite(value))) {
+					throw new SyntaxError(`Invalid vertex on OBJ line ${lineNumber + 1}.`);
+				}
+				vertices.push(createVector(...coordinates));
+			} else if (parts[0] === 'f') {
+				if (parts.length < 4) {
+					throw new SyntaxError(`Face on OBJ line ${lineNumber + 1} must have at least three vertices.`);
+				}
+
+				const face = parts.slice(1).map(vertexReference => {
+					const indexText = vertexReference.split('/')[0];
+					const objIndex = Number(indexText);
+					if (!Number.isInteger(objIndex) || objIndex === 0) {
+						throw new SyntaxError(`Invalid vertex index on OBJ line ${lineNumber + 1}.`);
+					}
+
+					const vertexIndex = objIndex > 0 ? objIndex - 1 : vertices.length + objIndex;
+					if (vertexIndex < 0 || vertexIndex >= vertices.length) {
+						throw new RangeError(`Vertex index out of range on OBJ line ${lineNumber + 1}.`);
+					}
+					return vertices[vertexIndex];
+				});
+				faces.push(face);
+			}
+		}
+
+		return new Shape3D(faces, color);
+	}
+
 	drawPlotterData() {
 		push();
 		noFill()

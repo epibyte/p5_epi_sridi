@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.13/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.14/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -90,7 +90,8 @@ Owns a collection of shapes, a viewport, and camera settings.
 - `drawBasic()` — render projected face edges without hidden-line removal,
   classifying camera-facing and back-facing faces by winding.
 - `drawHiddenLine()` — explicitly render hidden-line output.
-- `explode(origin)` — apply an outward impulse to the shapes.
+- `explode(origin, force)` — apply an outward impulse to the shapes. The
+  default force is `1.5`.
 - `cutShapesWithPlane(size)` — split shapes with a randomly placed plane.
 - `gravShapes()` — apply gravity based on the shapes' vertical positions.
 - `toSVG(sceneIndex)` — return this scene's SVG group fragment.
@@ -108,11 +109,29 @@ needed. It does not repair individual faces with inconsistent winding, nor
 does it infer outward orientation for open or non-manifold meshes.
 
 - `new Shape3D(faces, color)` — create a shape from polygon faces.
+- `await Shape3D.fromOBJFile(filename, color)` — load an OBJ file and return a
+  shape. Uses p5.js `loadStrings()`.
+- `Shape3D.fromOBJData(data, color)` — create a shape from OBJ text or an array
+  of lines, such as data returned by `loadStrings()`.
 - `update()` and `drawPrj(offset, camera, viewportSize)` — update and project
   the shape for the given viewport size.
 - `setGravity(vector)` — set its gravity acceleration.
 - `explode(origin, force)` — apply an impulse and rotation.
 - `toSVG(shapeIndex)` — serialize its most recently drawn plotter paths.
+
+The OBJ loader reads vertex (`v`) and face (`f`) records, including polygon
+faces, slash-separated vertex references, and negative vertex indices. Other
+records, including texture coordinates, normals, groups, and materials, are
+ignored. The supplied color is used for the entire shape; OBJ/MTL colors are
+not applied.
+
+OBJ factories return a `Shape3D`, not a scene. Add the result to a scene as
+usual:
+
+```js
+const shape = await EpiSriDiPckg.Shape3D.fromOBJFile('models/model.obj', color('navy'));
+const scene = new EpiSriDiPckg.Scene3D([shape], width, height);
+```
 
 SVG groups use the shape's p5 color converted to a `#rrggbb` stroke value.
 Visible surface intersections are exported in their own solid, 1-unit stroke
