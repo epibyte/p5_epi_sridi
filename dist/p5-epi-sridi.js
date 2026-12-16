@@ -103,6 +103,7 @@ var EpiSriDiPckg = (function (exports) {
 			this.acc = createVector(0, 0, 0);
 			this.applyGravity = createVector(0, 0, 0);
 			this.rotVel = createVector(0, 0, 0);
+			this.setDamping(); // { rotation: 0.98, velocity: 0.99 }
 
 			this.genBbox();
 			this.orientOutward();
@@ -292,6 +293,17 @@ var EpiSriDiPckg = (function (exports) {
 			this.applyGravity = g.copy();
 		}
 
+		setDamping(rot = 0.98, vel = 0.99) {
+			if (!Number.isFinite(rot) || rot < 0 || rot > 1) {
+				throw new RangeError('Rotation damping must be between 0 and 1.');
+			}
+			if (!Number.isFinite(vel) || vel < 0 || vel > 1) {
+				throw new RangeError('Velocity damping must be between 0 and 1.');
+			}
+
+			this.damping = { rotation: rot, velocity: vel };
+		}
+
 		update() {
 			if (!this.ngons || this.ngons.length === 0) return;
 
@@ -309,8 +321,8 @@ var EpiSriDiPckg = (function (exports) {
 			this.genBbox();
 
 			// dampen rotation and velocity to simulate friction and air resistance
-			this.rotVel.mult(0.98);
-			this.vel.mult(0.99);
+			this.rotVel.mult(this.damping.rotation);
+			this.vel.mult(this.damping.velocity);
 			this.acc.mult(0);
 
 		}

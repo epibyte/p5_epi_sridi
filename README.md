@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.14/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.15/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -116,6 +116,8 @@ does it infer outward orientation for open or non-manifold meshes.
 - `update()` and `drawPrj(offset, camera, viewportSize)` — update and project
   the shape for the given viewport size.
 - `setGravity(vector)` — set its gravity acceleration.
+- `setDamping(rotation, velocity)` — set rotational and linear velocity
+  damping coefficients in the range `0`–`1` (defaults: `0.98`, `0.99`).
 - `explode(origin, force)` — apply an impulse and rotation.
 - `toSVG(shapeIndex)` — serialize its most recently drawn plotter paths.
 
