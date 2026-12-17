@@ -1,5 +1,5 @@
 // EpiSriDiPckg https://github.com/epibyte/p5_epi_sridi
-// https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.16/dist/p5-epi-sridi.js
+// https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.17/dist/p5-epi-sridi.js
 
 let scene;
 

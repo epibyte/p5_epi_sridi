@@ -12,7 +12,7 @@ the distribution URL as an external script/library in your OpenProcessing
 sketch:
 
 ```text
-https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.16/dist/p5-epi-sridi.js
+https://cdn.jsdelivr.net/gh/epibyte/p5_epi_sridi@v0.0.17/dist/p5-epi-sridi.js
 ```
 
 Use a release tag that contains the distribution file. The examples below use
@@ -82,7 +82,27 @@ EpiSriDiPckg.SVG.downloadSVGFile(svgCode, 'plot.svg');
 Owns a collection of shapes, a viewport, and camera settings.
 
 - `new Scene3D(shapes, width, height, centerX, centerY)` — create a scene.
-- `setCam(camera)` — replace camera settings (`pos`, `fov`, and `zoom`).
+- `setCam(camera)` — replace camera settings. The camera supports:
+  - `pos` — camera position. Required by `setCam()`.
+  - `target` — point the camera looks toward. Defaults to `(0, 0, 0)`.
+  - `up` — camera up direction. Defaults to `(0, 1, 0)`.
+  - `fov` — vertical field of view in degrees. Defaults to `45` when passed
+    to `setCam()`.
+  - `zoom` — projection zoom. Defaults to `1.2` when passed to `setCam()`.
+
+  By default, a newly constructed scene uses
+  `pos = (0, 0, -2000)`, `target = (0, 0, 0)`,
+  `up = (0, 1, 0)`, `fov = 25`, and `zoom = 1.2`.
+
+```js
+scene.setCam({
+  pos: createVector(500, 300, -1000),
+  target: createVector(0, 0, 0),
+  up: createVector(0, 1, 0),
+  fov: 30,
+  zoom: 1
+});
+```
 - `update()` — update its shapes.
 - `draw()` — call `drawHiddenLine()` to render visible edges solid and occluded
   edges dashed, and render visible separate-shape intersections as solid

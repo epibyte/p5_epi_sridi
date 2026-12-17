@@ -72,7 +72,7 @@ class Shape3D {
 
 	drawPlotterData() {
 		push();
-		noFill()
+		noFill();
 		
 		stroke(this.clr);
 		strokeWeight(0.5);
@@ -133,16 +133,19 @@ class Shape3D {
 		svg += ' </g>\n';
 		return svg;
 	}
-	drawPrj(off, { pos, fov = 45, zoom = 2 }, viewportSize) {
+	drawPrj(off, camera, viewportSize) {
 		push();
 
 		this.lastPlotterData = {
 			front: [], back: [], intersections: []
 		};
 
+		const fov = camera.fov === undefined ? 45 : camera.fov;
+		const zoom = camera.zoom === undefined ? 2 : camera.zoom;
+
 		for (let ngon of this.ngons) {
 			// calculate projected 2D points
-			const pts2D = this.camPrj(pos, ngon, fov, zoom, viewportSize).map((p) => p5.Vector.add(p, off));
+			const pts2D = this.camPrj(camera, ngon, fov, zoom, viewportSize).map((p) => p5.Vector.add(p, off));
 
 			// Shoelace-Algorithmus (area in 2D space)
 			let area2D = 0;
@@ -177,22 +180,28 @@ class Shape3D {
     }
 
     const prj = [];
-    
+    const pos = cam.pos || cam;
+    const target = cam.target || createVector(0, 0, 0);
+    const up = cam.up || createVector(0, 1, 0);
+    const forward = p5.Vector.sub(target, pos);
+    if (forward.magSq() < 1e-12) forward.set(0, 0, 1);
+    forward.normalize();
+
+    let right = p5.Vector.cross(up, forward);
+    if (right.magSq() < 1e-12) right = createVector(1, 0, 0);
+    right.normalize();
+    const cameraUp = p5.Vector.cross(forward, right).normalize();
+
     const d = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
 
     for (let p of pts) {
-        // distance from the camera to the point
-        const relativeZ = p.z - cam.z;
+        const relative = p5.Vector.sub(p, pos);
+        const depth = relative.dot(forward);
+        if (depth <= 0.1) continue;
 
-        // Important: If relativeZ is 0 or negative, the point is 
-        // behind the camera lens and cannot be projected.
-        if (relativeZ <= 0.1) continue; 
-
-        // project x and y to 2D using the perspective projection formula
-        let x = ((p.x - cam.x) * d) / relativeZ;
-        let y = ((p.y - cam.y) * d) / relativeZ;
-
-        prj.push(createVector(x, y, p.z));
+        const x = relative.dot(right) * d / depth;
+        const y = relative.dot(cameraUp) * d / depth;
+        prj.push(createVector(x, y, depth));
     }
     return prj;
 }

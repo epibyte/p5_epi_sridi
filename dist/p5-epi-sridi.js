@@ -225,16 +225,19 @@ var EpiSriDiPckg = (function (exports) {
 			svg += ' </g>\n';
 			return svg;
 		}
-		drawPrj(off, { pos, fov = 45, zoom = 2 }, viewportSize) {
+		drawPrj(off, camera, viewportSize) {
 			push();
 
 			this.lastPlotterData = {
 				front: [], back: [], intersections: []
 			};
 
+			const fov = camera.fov === undefined ? 45 : camera.fov;
+			const zoom = camera.zoom === undefined ? 2 : camera.zoom;
+
 			for (let ngon of this.ngons) {
 				// calculate projected 2D points
-				const pts2D = this.camPrj(pos, ngon, fov, zoom, viewportSize).map((p) => p5.Vector.add(p, off));
+				const pts2D = this.camPrj(camera, ngon, fov, zoom, viewportSize).map((p) => p5.Vector.add(p, off));
 
 				// Shoelace-Algorithmus (area in 2D space)
 				let area2D = 0;
@@ -269,22 +272,28 @@ var EpiSriDiPckg = (function (exports) {
 	    }
 
 	    const prj = [];
-	    
+	    const pos = cam.pos || cam;
+	    const target = cam.target || createVector(0, 0, 0);
+	    const up = cam.up || createVector(0, 1, 0);
+	    const forward = p5.Vector.sub(target, pos);
+	    if (forward.magSq() < 1e-12) forward.set(0, 0, 1);
+	    forward.normalize();
+
+	    let right = p5.Vector.cross(up, forward);
+	    if (right.magSq() < 1e-12) right = createVector(1, 0, 0);
+	    right.normalize();
+	    const cameraUp = p5.Vector.cross(forward, right).normalize();
+
 	    const d = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
 
 	    for (let p of pts) {
-	        // distance from the camera to the point
-	        const relativeZ = p.z - cam.z;
+	        const relative = p5.Vector.sub(p, pos);
+	        const depth = relative.dot(forward);
+	        if (depth <= 0.1) continue;
 
-	        // Important: If relativeZ is 0 or negative, the point is 
-	        // behind the camera lens and cannot be projected.
-	        if (relativeZ <= 0.1) continue; 
-
-	        // project x and y to 2D using the perspective projection formula
-	        let x = ((p.x - cam.x) * d) / relativeZ;
-	        let y = ((p.y - cam.y) * d) / relativeZ;
-
-	        prj.push(createVector(x, y, p.z));
+	        const x = relative.dot(right) * d / depth;
+	        const y = relative.dot(cameraUp) * d / depth;
+	        prj.push(createVector(x, y, depth));
 	    }
 	    return prj;
 	}
@@ -452,16 +461,31 @@ var EpiSriDiPckg = (function (exports) {
 			this.h = h;
 			this.off = createVector(cx, cy, 0);
 			
-			this.SZE = min(w, h) * 0.5;
+			this.sze = min(w, h) * 0.5;
 			this.cam = { 
 				pos: createVector(0, 0, -2e3), 
+				target: createVector(0, 0, 0),
+				up: createVector(0, 1, 0),
 				fov: 25,
 				zoom: 1.2
 			};
 		}
 
 		setCam(cam) {
-			this.cam = cam;
+			if (!cam || !cam.pos) {
+				throw new TypeError('Camera settings must include a pos vector.');
+			}
+			this.cam = {
+				pos: cam.pos.copy ? cam.pos.copy() : cam.pos,
+				target: cam.target
+					? (cam.target.copy ? cam.target.copy() : cam.target)
+					: createVector(0, 0, 0),
+				up: cam.up
+					? (cam.up.copy ? cam.up.copy() : cam.up)
+					: createVector(0, 1, 0),
+				fov: cam.fov === undefined ? 45 : cam.fov,
+				zoom: cam.zoom === undefined ? 1.2 : cam.zoom
+			};
 		}
 
 		getViewportSize() {
@@ -497,6 +521,17 @@ var EpiSriDiPckg = (function (exports) {
 			const fov = camera.fov === undefined ? 45 : camera.fov;
 			const zoom = camera.zoom === undefined ? 2 : camera.zoom;
 			const focalLength = (viewportSize / 2) / Math.tan(radians(fov) / 2) * zoom;
+			const cameraPos = camera.pos;
+			const cameraTarget = camera.target || createVector(0, 0, 0);
+			const cameraUp = camera.up || createVector(0, 1, 0);
+			const cameraForward = p5.Vector.sub(cameraTarget, cameraPos);
+			if (cameraForward.magSq() < 1e-12) cameraForward.set(0, 0, 1);
+			cameraForward.normalize();
+			let cameraRight = p5.Vector.cross(cameraUp, cameraForward);
+			if (cameraRight.magSq() < 1e-12) cameraRight = createVector(1, 0, 0);
+			cameraRight.normalize();
+			const cameraScreenUp = p5.Vector.cross(cameraForward, cameraRight).normalize();
+			const cameraDepth = point => p5.Vector.sub(point, cameraPos).dot(cameraForward);
 			const shapeData = this.shapes.map(shape => {
 				shape.lastPlotterData = { front: [], back: [], intersections: [] };
 				return { shape, edges: [], edgeKeys: new Set(), intersectionKeys: new Set() };
@@ -514,8 +549,8 @@ var EpiSriDiPckg = (function (exports) {
 				for (let i = 0; i < polygon.length; i++) {
 					const p1 = polygon[i];
 					const p2 = polygon[(i + 1) % polygon.length];
-					const d1 = p1.z - camera.pos.z;
-					const d2 = p2.z - camera.pos.z;
+					const d1 = cameraDepth(p1);
+					const d2 = cameraDepth(p2);
 					const inside1 = d1 >= nearPlane;
 					const inside2 = d2 >= nearPlane;
 
@@ -530,8 +565,8 @@ var EpiSriDiPckg = (function (exports) {
 				return clipped;
 			};
 			const clipSegment = (start, end) => {
-				const d1 = start.z - camera.pos.z;
-				const d2 = end.z - camera.pos.z;
+				const d1 = cameraDepth(start);
+				const d2 = cameraDepth(end);
 				if (d1 < nearPlane && d2 < nearPlane) return null;
 				if (d1 < nearPlane) {
 					start = interpolate(start, end, (nearPlane - d1) / (d2 - d1));
@@ -541,10 +576,11 @@ var EpiSriDiPckg = (function (exports) {
 				return [start, end];
 			};
 			const project = point => {
-				const depth = point.z - camera.pos.z;
+				const relative = p5.Vector.sub(point, cameraPos);
+				const depth = relative.dot(cameraForward);
 				return {
-					x: this.off.x + ((point.x - camera.pos.x) * focalLength) / depth,
-					y: this.off.y + ((point.y - camera.pos.y) * focalLength) / depth,
+					x: this.off.x + relative.dot(cameraRight) * focalLength / depth,
+					y: this.off.y + relative.dot(cameraScreenUp) * focalLength / depth,
 					depth
 				};
 			};
@@ -830,7 +866,7 @@ var EpiSriDiPckg = (function (exports) {
 			}
 		}
 
-		cutShapesWithPlane(size = this.SZE) {
+		cutShapesWithPlane(size = this.sze) {
 			if (!this.shapes || !this.shapes.length) return;
 
 			// get center of all shapes in scene
